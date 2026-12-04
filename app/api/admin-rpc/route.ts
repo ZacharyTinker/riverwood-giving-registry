@@ -1,5 +1,5 @@
 import {NextRequest,NextResponse} from 'next/server';
-const allowed=new Set(['admin_data','admin_save','messages','moderate','brand_save','advance_item','import_rows']);
+const allowed=new Set(['admin_data','admin_save','messages','moderate','brand_save','advance_item','import_rows','correct_item','bulk_publication','history_data']);
 const reply=(body:unknown,status=200)=>NextResponse.json(body,{status,headers:{'Cache-Control':'no-store'}});
 export async function POST(req:NextRequest){
  if(req.headers.get('origin')!==req.nextUrl.origin)return reply({message:'Invalid origin'},403);
