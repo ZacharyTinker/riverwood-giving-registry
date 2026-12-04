@@ -15,8 +15,8 @@ export default function GivingPrint({data,campaign}:{data:R,campaign:string}){
  const price=(g:R)=>g.estimated_price_cents==null?'':new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(g.estimated_price_cents/100);
  const excerpt=(s:string,n=155)=>{s=(s||'').trim();return s.length<=n?s:s.slice(0,n).replace(/\s+\S*$/,'')+'…'};
  const cards:Card[]=families.filter(f=>!scope||f.id===scope).flatMap(f=>{const ps=people.filter(p=>p.family_id===f.id),gs=gifts.filter(g=>g.family_id===f.id),label='Family '+f.public_number,left=gs.reduce((n,g)=>n+remaining(g),0);return [
- ...(types.includes('family')&&(!available||left>0)?[{id:f.id,type:'Family',family:label,title:label,body:excerpt(f.public_bio),detail:'Scan for current gift availability',url:link(f.id)}]:[]),
- ...(types.includes('recipient')?ps.filter(p=>!available||gs.some(g=>g.recipient_id===p.id&&remaining(g)>0)).map(p=>({id:p.id,type:'Recipient',family:label,title:p.public_label,body:excerpt(p.public_bio),detail:'Scan for current gift availability',url:link(f.id,p.id)})):[]),
+ ...(types.includes('family')&&(!available||left>0)?[{id:f.id,type:'Family',family:label,title:label,body:excerpt(f.ornament_bio||f.public_bio),detail:'Scan for current gift availability',url:link(f.id)}]:[]),
+ ...(types.includes('recipient')?ps.filter(p=>!available||gs.some(g=>g.recipient_id===p.id&&remaining(g)>0)).map(p=>({id:p.id,type:'Recipient',family:label,title:p.public_label,body:excerpt(p.ornament_bio||p.public_bio),detail:'Scan for current gift availability',url:link(f.id,p.id)})):[]),
  ...(types.includes('gift')?gs.filter(g=>!available||remaining(g)>0).map(g=>({id:g.id,type:'Gift',family:label,title:excerpt(g.title,105),body:excerpt(g.description,105),detail:[ps.find(p=>p.id===g.recipient_id)?.public_label||'Household',price(g),'Check live availability'].filter(Boolean).join(' · '),url:link(f.id,g.recipient_id||undefined,g.id)})):[])
  ]});
  const selected=cards.filter(o=>!excluded.includes(o.id)),ready=!!origin&&c?.status==='published'&&(mode==='poster'||selected.length>0);
