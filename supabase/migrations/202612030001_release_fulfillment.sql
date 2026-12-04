@@ -38,8 +38,16 @@ revoke execute on function public.registry_fulfill(uuid,text,text),registry.fulf
 create function registry.audit_donor_release() returns trigger language plpgsql set search_path='' as $$begin if old.status='claimed' and new.status='released' and auth.uid() is null then insert into registry.fulfillment_history(item_id,actor,previous_status,next_status,quantity) values(new.id,null,old.status,new.status,new.quantity);end if;return new;end$$;
 create trigger audit_donor_release after update of status on registry.claim_items for each row execute function registry.audit_donor_release();
 revoke all on function registry.audit_donor_release() from public,anon,authenticated;
-create or replace function registry.donor_release(secret text,item_id uuid) returns boolean language plpgsql security definer set search_path='' as $declare cid uuid;gid uuid;begin
-if secret is null or secret !~ '^[0-9a-f]{64}
+create or replace function registry.donor_release(secret text,item_id uuid) returns boolean language plpgsql security definer set search_path='' as $$declare cid uuid;gid uuid;begin
+if secret is null or secret !~ '^[0-9a-f]{64} return false;end if;
+select id into cid from registry.claims where management_token_hash=encode(pg_catalog.sha256(convert_to(secret,'UTF8')),'hex');
+if cid is null then return false;end if;
+select gift_id into gid from registry.claim_items where id=item_id and claim_id=cid and status='claimed';
+if gid is null then return false;end if;
+perform 1 from registry.gifts where id=gid for update;
+update registry.claim_items set status='released' where id=item_id and claim_id=cid and status='claimed';return found;
+end$$;
+commit;
  then return false;end if;
 select id into cid from registry.claims where management_token_hash=encode(pg_catalog.sha256(convert_to(secret,'UTF8')),'hex');
 if cid is null then return false;end if;
@@ -47,5 +55,5 @@ select gift_id into gid from registry.claim_items where id=item_id and claim_id=
 if gid is null then return false;end if;
 perform 1 from registry.gifts where id=gid for update;
 update registry.claim_items set status='released' where id=item_id and claim_id=cid and status='claimed';return found;
-end$;
+end$$;
 commit;
