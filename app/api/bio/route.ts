@@ -7,8 +7,8 @@ export async function POST(req:NextRequest){
  const url=process.env.NEXT_PUBLIC_SUPABASE_URL,key=process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
  if(!url||!key)return reply({message:'Authentication unavailable'},503);
  try{
- const auth=await fetch(url+'/rest/v1/rpc/registry_admin_data',{method:'POST',headers:{apikey:key,Authorization:'Bearer '+token,'Content-Type':'application/json'},body:'{}',cache:'no-store'});
- if(!auth.ok)return reply({message:'Administrator access required'},403);
+ const auth=await fetch(url+'/rest/v1/rpc/registry_admin_check',{method:'POST',headers:{apikey:key,Authorization:'Bearer '+token,'Content-Type':'application/json'},body:'{}',cache:'no-store'});
+ if(!auth.ok||(await auth.json())!==true)return reply({message:'Administrator access required'},403);
  const apiKey=process.env.GEMINI_API_KEY,model=process.env.GEMINI_MODEL||'gemini-3.5-flash-lite';
  if(!apiKey||!/^gemini-[a-z0-9.-]+$/.test(model))return reply({message:'Gemini environment configuration is missing or invalid.'},503);
  const b=await req.json();
