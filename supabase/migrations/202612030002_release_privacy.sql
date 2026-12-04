@@ -38,4 +38,17 @@ revoke all on function registry.public_text_guard() from public,anon,authenticat
 create trigger family_public_text before insert or update on registry.families for each row execute function registry.public_text_guard();
 create trigger recipient_public_text before insert or update on registry.recipients for each row execute function registry.public_text_guard();
 create trigger gift_public_text before insert or update on registry.gifts for each row execute function registry.public_text_guard();
+-- Keep the short print biography separate from the public narrative.
+alter table registry.families add column ornament_bio text not null default '' check(length(ornament_bio)<=350);
+alter table registry.recipients add column ornament_bio text not null default '' check(length(ornament_bio)<=350);
+create function registry.save_ornament_bio(kind text,rid uuid,body text) returns void language plpgsql security definer set search_path='' as $begin
+perform registry.require_admin();
+if length(coalesce(body,''))>350 then raise exception 'Ornament biography is too long';end if;
+if coalesce(body,'') ~* '[A-Z0-9._%+-]+@[A-Z0-9.-]+[.][A-Z]{2,}' or coalesce(body,'') ~ '(^|[^0-9])([+]?1[ .-]?)?[(]?[0-9]{3}[)]?[ .-][0-9]{3}[ .-][0-9]{4}([^0-9]|$)' then raise exception 'Remove contact information from the ornament biography';end if;
+if kind='family' then update registry.families set ornament_bio=coalesce(body,'') where id=rid;
+elsif kind='recipient' then update registry.recipients set ornament_bio=coalesce(body,'') where id=rid;
+else raise exception 'Invalid biography type';end if;end$;
+revoke all on function registry.save_ornament_bio(text,uuid,text) from public,anon,authenticated;
+grant execute on function registry.save_ornament_bio(text,uuid,text) to authenticated;
+create or replace function public.registry_admin_save(kind text,payload jsonb) returns uuid language plpgsql security invoker set search_path='' as $declare rid uuid;begin rid:=registry.admin_save(kind,payload);if kind='recipient' then if payload ? 'survey' then perform registry.save_survey(rid,payload->'survey');end if;if payload ? 'dob' then perform registry.save_dob(rid,nullif(payload->>'dob','')::date);end if;elsif kind='campaign' and payload ? 'dropoff_instructions' then perform registry.save_dropoff(rid,payload->>'dropoff_instructions');end if;if kind in ('family','recipient') and payload ? 'ornament_bio' then perform registry.save_ornament_bio(kind,rid,payload->>'ornament_bio');end if;return rid;end$;
 commit;
